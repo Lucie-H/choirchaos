@@ -84,6 +84,7 @@ Icons have one meaning each. Icon-only buttons only for universally known contro
 | `pi-sliders-v` | Personal preferences |
 | `pi-ellipsis-v` | More actions for this item |
 | `pi-sparkles` | Automatic measure detection |
+| `pi-refresh` | Repeat song |
 | `pi-bookmark`, `pi-map-marker` | Marker, sync point |
 | `pi-trash` | Delete an object of the show or song |
 | `pi-times` | Close, cancel, clear the selection, or take an item out of a list |

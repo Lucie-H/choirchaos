@@ -128,6 +128,7 @@ export const usePlayerStore = defineStore("player", () => {
     toggleVamp: () => globalPlayer.toggleVamp(),
     setVampsEnabled: (enabled: boolean) => globalPlayer.setVampsEnabled(enabled),
     setCaesurasEnabled: (enabled: boolean) => globalPlayer.setCaesurasEnabled(enabled),
+    setRepeatEnabled: (enabled: boolean) => globalPlayer.setRepeatEnabled(enabled),
     setSegueDefault: (enabled: boolean) => globalPlayer.setSegueDefault(enabled),
     toggleSegue: () => globalPlayer.toggleSegue(),
     seek,

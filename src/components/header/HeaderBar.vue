@@ -48,6 +48,7 @@ const emit = defineEmits([
   "playPause",
   "toggleVamp",
   "toggleSegue",
+  "toggleRepeat",
   "toggleEditMode",
   "selectSong",
 ]);
@@ -257,6 +258,16 @@ const timeSignatureLabel = computed(() => player.mode === "midi"
           rounded
           text
           @click="emit('forward')"
+        />
+        <Button
+          class="flex-none"
+          icon="pi pi-refresh"
+          :severity="settingsStore.current.playback.repeatEnabled ? 'primary' : 'secondary'"
+          :aria-pressed="settingsStore.current.playback.repeatEnabled"
+          aria-label="Repeat song"
+          rounded
+          text
+          @click="emit('toggleRepeat')"
         />
       </template>
 

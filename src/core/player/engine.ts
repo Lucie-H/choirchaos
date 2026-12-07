@@ -4,11 +4,13 @@ import type { Tick, TimeSignature } from "../midi/types";
 import type { Occurrence } from "../models/recording";
 import type Song from "../models/song";
 import { Emitter, type Emitters, Property } from "../utils/events";
-import { SetIntervalUpdater, type UpdateCallback, type Updater } from "../utils/updater";
+import TickWorker from "../utils/tick.worker?worker";
+import { SetIntervalUpdater, type UpdateCallback, type Updater, type UpdaterOptions, WorkerUpdater } from "../utils/updater";
 import AudioBackend from "./audio/backend";
 import type { RecordingWaveform } from "./audio/waveformData";
 import AudioClock from "./audioClock";
 import { PlayerBackend } from "./backend";
+import BackgroundAudio from "./backgroundAudio";
 import MidiBackend from "./midi/backend";
 import Route, { type RouteJump, type RouteState } from "./route";
 import {
@@ -114,9 +116,11 @@ export default class PlayerEngine {
   private vampsEnabled = true;
   private caesurasEnabled = true;
   private segueDefault = true;
+  private repeatEnabled = false;
   private route = new Route([], [], { vampsEnabled: true });
   private routeState: RouteState | undefined = undefined;
 
+  private readonly backgroundAudio = new BackgroundAudio();
   private updater: Updater;
   private audioContext: AudioContext;
   private clock: AudioClock;
@@ -132,12 +136,20 @@ export default class PlayerEngine {
     this.clock = new AudioClock(this.audioContext);
     this.updater = updaterFactory
       ? updaterFactory(delta => this.handleStep(delta))
-      : new SetIntervalUpdater(delta => this.handleStep(delta), {
-          interval: STEP_DURATION,
-          maximumLag: 5.0,
-          timeProvider: () => this.clock.now(),
-        });
+      : this.createDefaultUpdater();
     this.setupAudioContextMonitoring();
+  }
+
+  private createDefaultUpdater(): Updater {
+    const options: Partial<UpdaterOptions> = {
+      interval: STEP_DURATION,
+      maximumLag: 5.0,
+      timeProvider: () => this.clock.now(),
+    };
+    const callback = (delta: number): void => this.handleStep(delta);
+    return typeof Worker === "undefined"
+      ? new SetIntervalUpdater(callback, options)
+      : new WorkerUpdater(callback, () => new TickWorker(), options);
   }
 
   getStatus(): PlayerStatus {
@@ -150,6 +162,10 @@ export default class PlayerEngine {
 
   isPlaying(): boolean {
     return this.playing.get();
+  }
+
+  isRepeatEnabled(): boolean {
+    return this.repeatEnabled;
   }
 
   /** Whether playback waits for the recording to load. */
@@ -294,6 +310,13 @@ export default class PlayerEngine {
       }
     });
 
+    // Mobile browsers can suspend the context while hidden without a statechange we can act on.
+    document.addEventListener("visibilitychange", () => {
+      if (this.playing.get() && document.visibilityState === "visible") {
+        this.resumeAudioContext();
+      }
+    });
+
     // On Safari and some mobile browsers, the AudioContext can get into a "zombie" state where it is still reported as running but time doesn't advance and no sound is produced.
     // Detect this by checking if currentTime is advancing, and if not, emit an event so the UI can respond.
     let [lastCt, lastWall] = [0, 0];
@@ -316,6 +339,7 @@ export default class PlayerEngine {
     this.resumeAudioContext();
     this.waitingAtCaesura.set(false);
     this.playing.set(true);
+    this.backgroundAudio.start();
     this.backend?.play(this.position.get());
     this.updater.start();
   }
@@ -327,6 +351,7 @@ export default class PlayerEngine {
 
     this.backend?.pause(this.position.get());
     this.updater.stop();
+    this.backgroundAudio.stop();
     this.playing.set(false);
   }
 
@@ -395,6 +420,11 @@ export default class PlayerEngine {
 
     this.vampsEnabled = enabled;
     this.rebuildRoute();
+  }
+
+  /** Restarts the song when it ends, instead of stopping or following a segue. */
+  setRepeatEnabled(enabled: boolean): void {
+    this.repeatEnabled = enabled;
   }
 
   /** Disabled caesuras play through without stopping. */
@@ -658,6 +688,11 @@ export default class PlayerEngine {
       return false;
     }
 
+    if (this.repeatEnabled) {
+      this.seek(0);
+      return true;
+    }
+
     this.position.set(this.duration.get());
     this.syncLocation(this.duration.get());
     this.pause();
@@ -674,7 +709,7 @@ export default class PlayerEngine {
   /** Fires the segue once playback crosses the end of the last measure with no jump left. */
   private segueIfCrossed(from: Tick, to: Tick): void {
     const tick = this.getSegueTick();
-    if (this.currentSegue.get()?.enabled && from < tick && to >= tick && this.findNextJump(to) === undefined) {
+    if (!this.repeatEnabled && this.currentSegue.get()?.enabled && from < tick && to >= tick && this.findNextJump(to) === undefined) {
       this.emitters.segue.fire(undefined);
     }
   }

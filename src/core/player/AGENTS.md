@@ -28,7 +28,13 @@ Extends the root `AGENTS.md`.
 - In `syncStateAt`, `backend.seek()` must come before `backend.onTempoRestored()`.
 - `unload()` aborts loading and resets all state; never rely on `load()` to clear it. `syncWarp()` re-times audio and re-resolves sections without seeking.
 - Set a state object only when its content changed: every set reaches Vue as a change, and a watcher reacting with a set of its own would loop.
+- The default updater ticks from a Web Worker (`utils/tick.worker.ts`): background tabs throttle main-thread timers, and MIDI scheduling and jumps run from the tick. Deltas still come from the `AudioClock`.
+- Repeat (`setRepeatEnabled()`) makes `finishIfEnded()` seek to 0 instead of finishing, and suppresses the segue.
 - Engine options (vamps enabled, segue default) outlive songs and apply to each new one, so the UI passes a setting on once instead of reapplying it per song.
+
+## Background playback
+
+`BackgroundAudio` sets `navigator.audioSession.type` and plays a silent looping `<audio>` while playing, so iOS keeps Web Audio running with the screen locked or the browser left. `useMediaSession` adds lock screen controls. Both are feature-detected. The lock screen shows the clip's length, not the song's: reporting the real position with `setPositionState` made iOS flip between it and the clip's own time.
 
 ## Audio
 

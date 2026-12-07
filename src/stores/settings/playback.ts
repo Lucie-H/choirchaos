@@ -7,6 +7,7 @@ export class PlaybackSettings extends SettingsBase {
     public readonly segueEnabled: boolean = true,
     public readonly vampsEnabled: boolean = true,
     public readonly caesurasEnabled: boolean = true,
+    public readonly repeatEnabled: boolean = false,
   ) {
     super();
   }
